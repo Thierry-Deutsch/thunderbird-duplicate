@@ -1,6 +1,7 @@
 // Thunderbird exposes these either at top level or under addressBooks, depending on version.
 const contactsAPI = messenger.contacts || (messenger.addressBooks && messenger.addressBooks.contacts);
 const listsAPI = messenger.mailingLists || (messenger.addressBooks && messenger.addressBooks.mailingLists);
+document.getElementById("ver").textContent = "v" + messenger.runtime.getManifest().version;
 const out = document.getElementById("out");
 const statusEl = document.getElementById("status");
 const bar = document.getElementById("bar");
