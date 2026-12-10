@@ -1,3 +1,6 @@
+// Thunderbird exposes these either at top level or under addressBooks, depending on version.
+const contactsAPI = messenger.contacts || (messenger.addressBooks && messenger.addressBooks.contacts);
+const listsAPI = messenger.mailingLists || (messenger.addressBooks && messenger.addressBooks.mailingLists);
 const out = document.getElementById("out");
 const statusEl = document.getElementById("status");
 const bar = document.getElementById("bar");
@@ -20,6 +23,10 @@ async function scan() {
   plan = { members: [], contacts: [] };
   out.replaceChildren(); logEl.textContent = "";
   try {
+    if (!contactsAPI || !listsAPI) {
+      const found = Object.keys(messenger.addressBooks || {}).join(", ");
+      throw new Error(`contacts/mailingLists API not available (messenger.addressBooks has: ${found || "nothing"}). Thunderbird version: ${navigator.userAgent}`);
+    }
     status("Reading address books…");
     const books = await messenger.addressBooks.list();
     log(`${books.length} address book(s) found`);
@@ -30,7 +37,7 @@ async function scan() {
     // Collect work units first so the progress bar has a total.
     const units = [];
     for (const book of books) {
-      const lists = wantLists ? await messenger.mailingLists.list(book.id) : [];
+      const lists = wantLists ? await listsAPI.list(book.id) : [];
       log(`“${book.name}”: ${lists.length} mailing list(s)`);
       units.push({ book, lists });
     }
@@ -43,7 +50,7 @@ async function scan() {
 
       for (const list of lists) {
         status(`Scanning list “${list.name}” (${book.name})… ${done + 1}/${total}`);
-        const members = await messenger.mailingLists.listMembers(list.id);
+        const members = await listsAPI.listMembers(list.id);
         const seen = new Set(); const dups = [];
         for (const m of members) {
           const key = Dedupe.contactEmails(m)[0];
@@ -62,7 +69,7 @@ async function scan() {
 
       if (wantContacts) {
         status(`Scanning contacts of “${book.name}”… ${done + 1}/${total}`);
-        const contacts = (await messenger.contacts.list(book.id)).filter(c => !c.readOnly);
+        const contacts = (await contactsAPI.list(book.id)).filter(c => !c.readOnly);
         const groups = Dedupe.duplicateGroups(contacts, c => Dedupe.contactEmails(c)[0]);
         log(`  contacts: ${contacts.length} scanned, ${groups.length} duplicated e-mail(s)`);
         for (const [email, items] of groups) {
@@ -100,8 +107,8 @@ async function apply() {
     status(`Removing… ${ok + fail + 1}/${total}`); progress(ok + fail, total);
     try { await fn(); ok++; } catch (e) { fail++; log(`Failed (${what}): ${e.message || e}`); }
   };
-  for (const m of plan.members) await step(() => messenger.mailingLists.removeMember(m.listId, m.contactId), "list member");
-  for (const id of plan.contacts) await step(() => messenger.contacts.delete(id), "contact");
+  for (const m of plan.members) await step(() => listsAPI.removeMember(m.listId, m.contactId), "list member");
+  for (const id of plan.contacts) await step(() => contactsAPI.delete(id), "contact");
   await scan();
   status(`Done: ${ok} removed, ${fail} failed. ${statusEl.textContent}`);
 }
