@@ -12,6 +12,9 @@
 <label><input type="checkbox" id="optLists" checked> Mailing lists: remove duplicate members</label><br>
 <label><input type="checkbox" id="optContacts"> Address books: delete duplicate contacts (same e-mail, first one is kept)</label><br><br>
 <button id="scan">Scan</button><button id="apply" disabled>Apply</button>
+<div id="status" class="muted" style="margin-top:14px">Ready. Click “Scan”.</div>
+<progress id="bar" value="0" max="1" style="width:100%;display:none"></progress>
+<pre id="log" class="muted" style="white-space:pre-wrap;max-height:160px;overflow:auto"></pre>
 <div id="out"></div>
 <script src="dedupe.js"></script><script src="manager.js"></script>
 </body></html>

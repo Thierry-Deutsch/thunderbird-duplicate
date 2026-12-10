@@ -1,73 +1,112 @@
 const out = document.getElementById("out");
+const statusEl = document.getElementById("status");
+const bar = document.getElementById("bar");
+const logEl = document.getElementById("log");
 const applyBtn = document.getElementById("apply");
+const scanBtn = document.getElementById("scan");
 let plan = { members: [], contacts: [] };
 
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
 const label = c => {
   const p = c.properties || {};
   return `${p.DisplayName || "(no name)"} <${p.PrimaryEmail || p.SecondEmail || "?"}>`;
 };
-const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
+const status = (msg) => { statusEl.textContent = msg; };
+const log = (msg) => { logEl.textContent += msg + "\n"; logEl.scrollTop = logEl.scrollHeight; };
+const progress = (done, total) => { bar.style.display = total ? "" : "none"; bar.max = Math.max(total, 1); bar.value = done; };
 
 async function scan() {
+  scanBtn.disabled = applyBtn.disabled = true;
   plan = { members: [], contacts: [] };
-  out.replaceChildren();
-  const books = await messenger.addressBooks.list();
-  for (const book of books) {
-    const section = el("section");
-    section.append(el("h2", "", book.name));
-    let found = false;
+  out.replaceChildren(); logEl.textContent = "";
+  try {
+    status("Reading address books…");
+    const books = await messenger.addressBooks.list();
+    log(`${books.length} address book(s) found`);
+    const wantLists = document.getElementById("optLists").checked;
+    const wantContacts = document.getElementById("optContacts").checked;
+    if (!wantLists && !wantContacts) { status("Nothing to scan: tick at least one option."); return; }
 
-    if (document.getElementById("optLists").checked) {
-      for (const list of await messenger.mailingLists.list(book.id)) {
+    // Collect work units first so the progress bar has a total.
+    const units = [];
+    for (const book of books) {
+      const lists = wantLists ? await messenger.mailingLists.list(book.id) : [];
+      log(`“${book.name}”: ${lists.length} mailing list(s)`);
+      units.push({ book, lists });
+    }
+    const total = units.reduce((n, u) => n + u.lists.length + (wantContacts ? 1 : 0), 0);
+    let done = 0; progress(0, total);
+
+    for (const { book, lists } of units) {
+      const section = el("section"); section.append(el("h2", "", book.name));
+      let found = false;
+
+      for (const list of lists) {
+        status(`Scanning list “${list.name}” (${book.name})… ${done + 1}/${total}`);
         const members = await messenger.mailingLists.listMembers(list.id);
         const seen = new Set(); const dups = [];
         for (const m of members) {
-          const emails = Dedupe.contactEmails(m);
-          const key = emails[0];
-          if (key && seen.has(key)) dups.push(m); else if (key) seen.add(key);
+          const key = Dedupe.contactEmails(m)[0];
+          if (!key) continue;
+          if (seen.has(key)) dups.push(m); else seen.add(key);
         }
+        log(`  list “${list.name}”: ${members.length} member(s), ${dups.length} duplicate(s)`);
         if (dups.length) {
           found = true;
           const g = el("div", "grp"); g.append(el("b", "", `List “${list.name}”: ${dups.length} duplicate member(s)`));
           for (const d of dups) { g.append(el("div", "del", label(d))); plan.members.push({ listId: list.id, contactId: d.id }); }
           section.append(g);
         }
+        progress(++done, total);
       }
-    }
 
-    if (document.getElementById("optContacts").checked) {
-      const contacts = (await messenger.contacts.list(book.id)).filter(c => !c.readOnly);
-      const groups = Dedupe.duplicateGroups(contacts, c => Dedupe.contactEmails(c)[0]);
-      for (const [email, items] of groups) {
-        found = true;
-        const g = el("div", "grp"); g.append(el("b", "", email));
-        items.forEach((c, i) => {
-          g.append(el("div", i ? "del" : "keep", (i ? "delete: " : "keep: ") + label(c)));
-          if (i) plan.contacts.push(c.id);
-        });
-        section.append(g);
+      if (wantContacts) {
+        status(`Scanning contacts of “${book.name}”… ${done + 1}/${total}`);
+        const contacts = (await messenger.contacts.list(book.id)).filter(c => !c.readOnly);
+        const groups = Dedupe.duplicateGroups(contacts, c => Dedupe.contactEmails(c)[0]);
+        log(`  contacts: ${contacts.length} scanned, ${groups.length} duplicated e-mail(s)`);
+        for (const [email, items] of groups) {
+          found = true;
+          const g = el("div", "grp"); g.append(el("b", "", email));
+          items.forEach((c, i) => {
+            g.append(el("div", i ? "del" : "keep", (i ? "delete: " : "keep: ") + label(c)));
+            if (i) plan.contacts.push(c.id);
+          });
+          section.append(g);
+        }
+        progress(++done, total);
       }
+      if (!found) section.append(el("p", "muted", "No duplicates."));
+      out.append(section);
     }
-    if (!found) section.append(el("p", "muted", "No duplicates."));
-    out.append(section);
+    const n = plan.members.length + plan.contacts.length;
+    status(n ? `Scan finished: ${n} item(s) to remove. Review below, then click “Apply”.` : "Scan finished: no duplicates found.");
+    applyBtn.disabled = n === 0;
+  } catch (e) {
+    console.error(e);
+    status(`Error: ${e.message || e}`);
+    log(String(e.stack || e));
+  } finally {
+    scanBtn.disabled = false;
+    progress(0, 0);
   }
-  const n = plan.members.length + plan.contacts.length;
-  applyBtn.disabled = n === 0;
-  out.prepend(el("p", "", `${n} item(s) to remove.`));
 }
 
 async function apply() {
-  applyBtn.disabled = true;
+  scanBtn.disabled = applyBtn.disabled = true;
+  const total = plan.members.length + plan.contacts.length;
   let ok = 0, fail = 0;
-  for (const m of plan.members) {
-    try { await messenger.mailingLists.removeMember(m.listId, m.contactId); ok++; } catch (e) { fail++; console.error(e); }
-  }
-  for (const id of plan.contacts) {
-    try { await messenger.contacts.delete(id); ok++; } catch (e) { fail++; console.error(e); }
-  }
+  const step = async (fn, what) => {
+    status(`Removing… ${ok + fail + 1}/${total}`); progress(ok + fail, total);
+    try { await fn(); ok++; } catch (e) { fail++; log(`Failed (${what}): ${e.message || e}`); }
+  };
+  for (const m of plan.members) await step(() => messenger.mailingLists.removeMember(m.listId, m.contactId), "list member");
+  for (const id of plan.contacts) await step(() => messenger.contacts.delete(id), "contact");
   await scan();
-  out.prepend(el("p", "keep", `Done: ${ok} removed, ${fail} failed.`));
+  status(`Done: ${ok} removed, ${fail} failed. ${statusEl.textContent}`);
 }
 
-document.getElementById("scan").addEventListener("click", scan);
+scanBtn.addEventListener("click", scan);
 applyBtn.addEventListener("click", apply);
+window.addEventListener("error", e => { status(`Error: ${e.message}`); log(String(e.message)); });
+window.addEventListener("unhandledrejection", e => { status(`Error: ${e.reason && e.reason.message || e.reason}`); log(String(e.reason)); });
