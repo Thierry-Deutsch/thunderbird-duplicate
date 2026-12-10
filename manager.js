@@ -11,8 +11,7 @@ let plan = { members: [], contacts: [] };
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
 const label = c => {
-  const p = c.properties || {};
-  return `${p.DisplayName || "(no name)"} <${p.PrimaryEmail || p.SecondEmail || "?"}>`;
+  return `${Dedupe.displayName(c) || "(no name)"} <${Dedupe.rawPrimaryEmail(c) || "?"}>`;
 };
 const status = (msg) => { statusEl.textContent = msg; };
 const log = (msg) => { logEl.textContent += msg + "\n"; logEl.scrollTop = logEl.scrollHeight; };
@@ -42,7 +41,7 @@ async function scan() {
       log(`“${book.name}”: ${contacts.length} contact(s) (${withEmail} with an E-mail), ${lists.length} mailing list(s)`);
       const ro = contacts.filter(c => c.readOnly).length;
       if (ro) log(`  note: ${ro} contact(s) flagged read-only (still compared, deletion may fail)`);
-      log(`  sample (raw): ` + JSON.stringify(contacts.slice(0, 3).map(c => ({ id: c.id, readOnly: c.readOnly, properties: c.properties }))));
+      log(`  sample (raw): ` + JSON.stringify(contacts.slice(0, 2).map(c => ({ keys: Object.keys(c), email: Dedupe.rawPrimaryEmail(c) }))));
       bookData.push({ book, lists, contacts });
     }
     const total = bookData.reduce((n, u) => n + u.lists.length, 0) + (wantContacts ? 1 : 0);

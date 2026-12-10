@@ -39,9 +39,38 @@ const Dedupe = {
     return [...map.entries()].filter(([, v]) => v.length > 1);
   },
 
-  // Only the "E-mail" (PrimaryEmail) field, trimmed and lower-cased; names are ignored.
+  // Unfold a vCard and return its lines (RFC 6350: continuation lines start with space/tab).
+  vcardLines(vcard) {
+    return String(vcard || "").replace(/\r?\n[ \t]/g, "").split(/\r?\n/);
+  },
+
+  // Raw "E-mail" value of a contact: first EMAIL of the vCard (lowest PREF wins), or the
+  // legacy properties.PrimaryEmail (Manifest V2 / old Thunderbird).
+  rawPrimaryEmail(c) {
+    if (c && c.properties && c.properties.PrimaryEmail) return c.properties.PrimaryEmail;
+    const emails = [];
+    for (const line of Dedupe.vcardLines(c && c.vCard)) {
+      const m = line.match(/^(?:[\w-]+\.)?EMAIL((?:;[^:]*)?):(.*)$/i);
+      if (!m) continue;
+      const pref = (m[1].match(/PREF=(\d+)/i) || [])[1];
+      emails.push({ value: m[2], pref: pref ? Number(pref) : 1000, i: emails.length });
+    }
+    emails.sort((x, y) => x.pref - y.pref || x.i - y.i);
+    return emails.length ? emails[0].value : "";
+  },
+
+  displayName(c) {
+    if (c && c.properties && c.properties.DisplayName) return c.properties.DisplayName;
+    for (const line of Dedupe.vcardLines(c && c.vCard)) {
+      const m = line.match(/^FN(?:;[^:]*)?:(.*)$/i);
+      if (m && m[1]) return m[1];
+    }
+    return "";
+  },
+
+  // Only the "E-mail" field, normalised; names are ignored.
   primaryEmail(c) {
-    return Dedupe.cleanEmail((c.properties || {}).PrimaryEmail);
+    return Dedupe.cleanEmail(Dedupe.rawPrimaryEmail(c));
   },
 
   // Tolerant normalisation: Unicode NFKC, zero-width/nbsp chars, "mailto:", <> wrappers, case.
@@ -55,7 +84,7 @@ const Dedupe = {
 
   contactEmails(c) {
     const p = c.properties || {};
-    return [p.PrimaryEmail, p.SecondEmail]
+    return [Dedupe.rawPrimaryEmail(c), p.SecondEmail]
       .map(e => (e || "").trim().toLowerCase()).filter(Boolean);
   },
 };
