@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Address Deduplicator</title>
+<style>
+ body{font:14px system-ui,sans-serif;margin:24px;max-width:900px}
+ h2{margin-top:28px} button{padding:6px 14px;margin-right:8px}
+ .grp{border:1px solid #8884;border-radius:6px;padding:8px 12px;margin:8px 0}
+ .keep{color:#12805c} .del{color:#c50f1f;text-decoration:line-through}
+ .muted{opacity:.7}
+</style></head><body>
+<h1>Address Deduplicator</h1>
+<p class="muted">Scan first, review, then apply. Nothing is changed until you click “Apply”.</p>
+<label><input type="checkbox" id="optLists" checked> Mailing lists: remove duplicate members</label><br>
+<label><input type="checkbox" id="optContacts"> Address books: delete duplicate contacts (same e-mail, first one is kept)</label><br><br>
+<button id="scan">Scan</button><button id="apply" disabled>Apply</button>
+<div id="out"></div>
+<script src="dedupe.js"></script><script src="manager.js"></script>
+</body></html>
