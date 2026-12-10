@@ -53,7 +53,7 @@ async function scan() {
         const members = await listsAPI.listMembers(list.id);
         const seen = new Set(); const dups = [];
         for (const m of members) {
-          const key = Dedupe.contactEmails(m)[0];
+          const key = Dedupe.primaryEmail(m);
           if (!key) continue;
           if (seen.has(key)) dups.push(m); else seen.add(key);
         }
@@ -70,7 +70,7 @@ async function scan() {
       if (wantContacts) {
         status(`Scanning contacts of “${book.name}”… ${done + 1}/${total}`);
         const contacts = (await contactsAPI.list(book.id)).filter(c => !c.readOnly);
-        const groups = Dedupe.duplicateGroups(contacts, c => Dedupe.contactEmails(c)[0]);
+        const groups = Dedupe.duplicateGroups(contacts, c => Dedupe.primaryEmail(c));
         log(`  contacts: ${contacts.length} scanned, ${groups.length} duplicated e-mail(s)`);
         for (const [email, items] of groups) {
           found = true;

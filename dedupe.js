@@ -39,6 +39,11 @@ const Dedupe = {
     return [...map.entries()].filter(([, v]) => v.length > 1);
   },
 
+  // Only the "E-mail" (PrimaryEmail) field, trimmed and lower-cased; names are ignored.
+  primaryEmail(c) {
+    return ((c.properties || {}).PrimaryEmail || "").trim().toLowerCase();
+  },
+
   contactEmails(c) {
     const p = c.properties || {};
     return [p.PrimaryEmail, p.SecondEmail]

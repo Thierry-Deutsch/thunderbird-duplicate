@@ -9,8 +9,8 @@
 </style></head><body>
 <h1>Address Deduplicator</h1>
 <p class="muted">Scan first, review, then apply. Nothing is changed until you click “Apply”.</p>
-<label><input type="checkbox" id="optLists" checked> Mailing lists: remove duplicate members</label><br>
-<label><input type="checkbox" id="optContacts"> Address books: delete duplicate contacts (same e-mail, first one is kept)</label><br><br>
+<label><input type="checkbox" id="optLists" checked> Mailing lists: remove duplicate members (same “E-mail” address)</label><br>
+<label><input type="checkbox" id="optContacts" checked> Address books: delete duplicate contacts that have the same “E-mail” address (case-insensitive, names ignored; the first one is kept)</label><br><br>
 <button id="scan">Scan</button><button id="apply" disabled>Apply</button>
 <div id="status" class="muted" style="margin-top:14px">Ready. Click “Scan”.</div>
 <progress id="bar" value="0" max="1" style="width:100%;display:none"></progress>
