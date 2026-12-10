@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Address Deduplicator",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "Removes duplicate addresses from recipients (To/Cc/Bcc), mailing lists and address books.",
   "browser_specific_settings": {
     "gecko": {

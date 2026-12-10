@@ -34,20 +34,20 @@ async function scan() {
     const wantContacts = document.getElementById("optContacts").checked;
     if (!wantLists && !wantContacts) { status("Nothing to scan: tick at least one option."); return; }
 
-    // Collect work units first so the progress bar has a total.
-    const units = [];
+    const bookData = [];
     for (const book of books) {
       const lists = wantLists ? await listsAPI.list(book.id) : [];
-      log(`“${book.name}”: ${lists.length} mailing list(s)`);
-      units.push({ book, lists });
+      const contacts = wantContacts ? await contactsAPI.list(book.id) : [];
+      const withEmail = contacts.filter(c => Dedupe.primaryEmail(c)).length;
+      log(`“${book.name}”: ${contacts.length} contact(s) (${withEmail} with an E-mail), ${lists.length} mailing list(s)`);
+      bookData.push({ book, lists, contacts: contacts.filter(c => !c.readOnly) });
     }
-    const total = units.reduce((n, u) => n + u.lists.length + (wantContacts ? 1 : 0), 0);
+    const total = bookData.reduce((n, u) => n + u.lists.length, 0) + (wantContacts ? 1 : 0);
     let done = 0; progress(0, total);
 
-    for (const { book, lists } of units) {
-      const section = el("section"); section.append(el("h2", "", book.name));
+    for (const { book, lists } of bookData) {
+      const section = el("section"); section.append(el("h2", "", `Lists – ${book.name}`));
       let found = false;
-
       for (const list of lists) {
         status(`Scanning list “${list.name}” (${book.name})… ${done + 1}/${total}`);
         const members = await listsAPI.listMembers(list.id);
@@ -66,25 +66,31 @@ async function scan() {
         }
         progress(++done, total);
       }
+      if (lists.length) { if (!found) section.append(el("p", "muted", "No duplicate members.")); out.append(section); }
+    }
 
-      if (wantContacts) {
-        status(`Scanning contacts of “${book.name}”… ${done + 1}/${total}`);
-        const contacts = (await contactsAPI.list(book.id)).filter(c => !c.readOnly);
-        const groups = Dedupe.duplicateGroups(contacts, c => Dedupe.primaryEmail(c));
-        log(`  contacts: ${contacts.length} scanned, ${groups.length} duplicated e-mail(s)`);
+    if (wantContacts) {
+      status("Comparing contacts…");
+      const crossBooks = document.getElementById("optCross").checked;
+      const scopes = crossBooks
+        ? [{ name: "All address books", items: bookData.flatMap(u => u.contacts.map(c => ({ c, bookName: u.book.name }))) }]
+        : bookData.map(u => ({ name: u.book.name, items: u.contacts.map(c => ({ c, bookName: u.book.name })) }));
+      for (const scope of scopes) {
+        const groups = Dedupe.duplicateGroups(scope.items, x => Dedupe.primaryEmail(x.c));
+        log(`Contacts – ${scope.name}: ${scope.items.length} compared, ${groups.length} duplicated E-mail(s)`);
+        const section = el("section"); section.append(el("h2", "", `Contacts – ${scope.name}`));
         for (const [email, items] of groups) {
-          found = true;
           const g = el("div", "grp"); g.append(el("b", "", email));
-          items.forEach((c, i) => {
-            g.append(el("div", i ? "del" : "keep", (i ? "delete: " : "keep: ") + label(c)));
-            if (i) plan.contacts.push(c.id);
+          items.forEach((x, i) => {
+            g.append(el("div", i ? "del" : "keep", `${i ? "delete" : "keep"}: ${label(x.c)}  [${x.bookName}]`));
+            if (i) plan.contacts.push(x.c.id);
           });
           section.append(g);
         }
-        progress(++done, total);
+        if (!groups.length) section.append(el("p", "muted", "No duplicates."));
+        out.append(section);
       }
-      if (!found) section.append(el("p", "muted", "No duplicates."));
-      out.append(section);
+      progress(++done, total);
     }
     const n = plan.members.length + plan.contacts.length;
     status(n ? `Scan finished: ${n} item(s) to remove. Review below, then click “Apply”.` : "Scan finished: no duplicates found.");
