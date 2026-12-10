@@ -6,3 +6,5 @@ console.log("ok");
 const c=(n,e)=>({properties:{DisplayName:n,PrimaryEmail:e,SecondEmail:"zz@x.org"}});
 const g=D.duplicateGroups([c("A","Jean@X.org"),c("B"," jean@x.ORG "),c("C","other@x.org"),c("D","")],D.primaryEmail);
 a.strictEqual(g.length,1);a.strictEqual(g[0][1].length,2);console.log("ok2");
+
+a.strictEqual(D.cleanEmail("\u200Bmailto:Jean@X.org\u00A0"),"jean@x.org");console.log("ok3");

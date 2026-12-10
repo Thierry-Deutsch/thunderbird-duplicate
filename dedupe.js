@@ -41,7 +41,16 @@ const Dedupe = {
 
   // Only the "E-mail" (PrimaryEmail) field, trimmed and lower-cased; names are ignored.
   primaryEmail(c) {
-    return ((c.properties || {}).PrimaryEmail || "").trim().toLowerCase();
+    return Dedupe.cleanEmail((c.properties || {}).PrimaryEmail);
+  },
+
+  // Tolerant normalisation: Unicode NFKC, zero-width/nbsp chars, "mailto:", <> wrappers, case.
+  cleanEmail(raw) {
+    return String(raw || "")
+      .normalize("NFKC")
+      .replace(/[\u200B-\u200D\uFEFF\u00A0]/g, "")
+      .trim().replace(/^mailto:/i, "").replace(/^<|>$/g, "").trim()
+      .toLowerCase();
   },
 
   contactEmails(c) {

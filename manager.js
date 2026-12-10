@@ -40,7 +40,10 @@ async function scan() {
       const contacts = wantContacts ? await contactsAPI.list(book.id) : [];
       const withEmail = contacts.filter(c => Dedupe.primaryEmail(c)).length;
       log(`“${book.name}”: ${contacts.length} contact(s) (${withEmail} with an E-mail), ${lists.length} mailing list(s)`);
-      bookData.push({ book, lists, contacts: contacts.filter(c => !c.readOnly) });
+      const ro = contacts.filter(c => c.readOnly).length;
+      if (ro) log(`  note: ${ro} contact(s) flagged read-only (still compared, deletion may fail)`);
+      log(`  sample (raw): ` + JSON.stringify(contacts.slice(0, 3).map(c => ({ id: c.id, readOnly: c.readOnly, properties: c.properties }))));
+      bookData.push({ book, lists, contacts });
     }
     const total = bookData.reduce((n, u) => n + u.lists.length, 0) + (wantContacts ? 1 : 0);
     let done = 0; progress(0, total);
