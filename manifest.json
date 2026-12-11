@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Address Deduplicator",
-  "version": "1.3.1",
-  "description": "Removes duplicate addresses from recipients (To/Cc/Bcc), mailing lists and address books.",
+  "version": "1.4.0",
+  "description": "Removes duplicate contacts and mailing-list members (same E-mail address) from address books.",
   "browser_specific_settings": {
     "gecko": {
       "id": "address-deduplicator@example.org",
@@ -10,7 +10,6 @@
     }
   },
   "permissions": [
-    "compose",
     "addressBooks",
     "storage"
   ],
@@ -19,11 +18,6 @@
       "dedupe.js",
       "background.js"
     ]
-  },
-  "compose_action": {
-    "default_title": "Remove duplicate recipients",
-    "default_label": "Dedupe",
-    "default_icon": "icon.svg"
   },
   "action": {
     "default_title": "Address Deduplicator",

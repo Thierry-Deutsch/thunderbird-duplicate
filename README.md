@@ -2,8 +2,7 @@
 
 Thunderbird add-on (Manifest V3, Thunderbird 128+) that removes duplicate addresses.
 
-- **Compose window**: the "Dedupe" button removes duplicate recipients across To / Cc / Bcc (case-insensitive, display name ignored; first occurrence wins: To > Cc > Bcc).
-- **Manager page** (main toolbar button): scans address books, previews, then removes duplicate mailing-list members and, optionally, duplicate contacts (same e-mail).
+- **Manager page** (button in the Address Book toolbar): scans address books, previews, then removes duplicate mailing-list members and, optionally, duplicate contacts (same e-mail).
 
 ## Install
 Package and load:
